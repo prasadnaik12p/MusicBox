@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Music Keyboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Outfit:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg: #080c10;
+    --surface: #0e1520;
+    --surface2: #141d2b;
+    --border: rgba(255,255,255,0.07);
+    --text: #e8edf5;
+    --muted: #5a6880;
+    --accent: #00f0c8;
+    --font-display: 'Space Mono', monospace;
+    --font-body: 'Outfit', sans-serif;
+  }
+
+  body {
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow-x: hidden;
+    position: relative;
+    padding: 1.5rem 1rem;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,240,200,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,240,200,0.03) 1px, transparent 1px);
+    background-size: 48px 48px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  body::after {
+    content: '';
+    position: fixed;
+    width: 800px; height: 800px;
+    border-radius: 50%;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(circle, rgba(0,240,200,0.04) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 24px;
+    width: 100%;
+    max-width: 1100px;
+  }
+
+  /* ── Header ── */
+  .header { text-align: center; }
+  .header-tag {
+    font-family: var(--font-display);
+    font-size: 10px;
+    letter-spacing: 4px;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+    opacity: 0.8;
+  }
+  .header h1 {
+    font-family: var(--font-display);
+    font-size: clamp(20px, 3.5vw, 30px);
+    font-weight: 700;
+    color: var(--text);
+    letter-spacing: -1px;
+  }
+  .header p {
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 8px;
+    font-weight: 300;
+    letter-spacing: 0.5px;
+  }
+
+  /* ── Now Playing Bar ── */
+  .now-playing {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: 100px;
+    padding: 10px 20px;
+    width: 100%;
+    max-width: 560px;
+    transition: all 0.3s ease;
+  }
+  .now-playing.active {
+    border-color: rgba(0,240,200,0.3);
+    box-shadow: 0 0 24px rgba(0,240,200,0.08);
+  }
+  .now-playing.paused {
+    border-color: rgba(255,210,77,0.35);
+    box-shadow: 0 0 24px rgba(255,210,77,0.07);
+  }
+  .np-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--muted);
+    flex-shrink: 0;
+    transition: background 0.2s;
+  }
+  .now-playing.active .np-dot {
+    background: var(--accent);
+    animation: pulse-dot 1.4s ease-in-out infinite;
+  }
+  .now-playing.paused .np-dot {
+    background: #ffd24d;
+    animation: none;
+  }
+  @keyframes pulse-dot {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.5); opacity: 0.6; }
+  }
+  .np-content { flex: 1; overflow: hidden; }
+  .np-label {
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    font-family: var(--font-display);
+    transition: color 0.2s;
+  }
+  .now-playing.paused .np-label { color: #ffd24d; }
+  .np-song {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .np-note {
+    font-family: var(--font-display);
+    font-size: 13px;
+    color: var(--accent);
+    font-weight: 700;
+    flex-shrink: 0;
+    min-width: 36px;
+    text-align: right;
+  }
+  .visualizer {
+    display: flex;
+    align-items: flex-end;
+    gap: 3px;
+    height: 32px;
+    flex-shrink: 0;
+  }
+  .v-bar {
+    width: 3px;
+    background: var(--accent);
+    border-radius: 2px;
+    opacity: 0.25;
+    height: 4px;
+    transition: opacity 0.2s;
+  }
+  .now-playing.active .v-bar {
+    opacity: 1;
+    animation: v-anim 0.8s ease-in-out infinite alternate;
+  }
+  .now-playing.paused .v-bar {
+    opacity: 0.4;
+    background: #ffd24d;
+    animation: none;
+    height: 14px;
+  }
+  .v-bar:nth-child(1) { --h:10px; animation-delay:0s; }
+  .v-bar:nth-child(2) { --h:22px; animation-delay:0.1s; }
+  .v-bar:nth-child(3) { --h:28px; animation-delay:0.2s; }
+  .v-bar:nth-child(4) { --h:16px; animation-delay:0.05s; }
+  .v-bar:nth-child(5) { --h:20px; animation-delay:0.15s; }
+  @keyframes v-anim {
+    from { height: 4px; }
+    to { height: var(--h, 16px); }
+  }
+
+  /* ── Upload Banner ── */
+  .upload-banner {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--surface);
+    border: 0.5px solid rgba(0,240,200,0.15);
+    border-radius: 12px;
+    padding: 12px 18px;
+    width: 100%;
+    max-width: 560px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .upload-banner span { color: var(--accent); font-weight: 500; }
+
+  /* ── Keyboard + Pause side layout ── */
+  .keyboard-area {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    justify-content: center;
+  }
+
+  /* ── Pause Button ── */
+  .pause-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .pause-circle {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: var(--surface2);
+    border: 0.5px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    position: relative;
+    overflow: hidden;
+  }
+  .pause-circle::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: rgba(0,240,200,0);
+    transition: background 0.18s;
+  }
+  .pause-circle:hover {
+    border-color: rgba(0,240,200,0.4);
+    transform: scale(1.06);
+  }
+  .pause-circle:hover::before {
+    background: rgba(0,240,200,0.06);
+  }
+  .pause-circle:active {
+    transform: scale(0.94);
+  }
+  .pause-circle.is-paused {
+    border-color: #ffd24d;
+    box-shadow: 0 0 18px rgba(255,210,77,0.3);
+  }
+  .pause-circle.is-paused::before {
+    background: rgba(255,210,77,0.08);
+  }
+  .pause-icon {
+    display: flex;
+    gap: 5px;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    z-index: 1;
+    transition: all 0.15s ease;
+  }
+  /* Pause bars */
+  .pause-icon .bar {
+    width: 4px;
+    height: 16px;
+    border-radius: 2px;
+    background: var(--muted);
+    transition: all 0.18s ease;
+  }
+  .pause-circle:hover .bar,
+  .pause-circle.is-paused .bar {
+    background: #ffd24d;
+  }
+  /* Play triangle — shown when paused */
+  .play-icon {
+    display: none;
+    width: 0; height: 0;
+    border-style: solid;
+    border-width: 9px 0 9px 16px;
+    border-color: transparent transparent transparent #ffd24d;
+    margin-left: 3px;
+    position: relative;
+    z-index: 1;
+  }
+  .pause-circle.is-paused .pause-icon { display: none; }
+  .pause-circle.is-paused .play-icon  { display: block; }
+
+  .pause-label {
+    font-family: var(--font-display);
+    font-size: 9px;
+    letter-spacing: 1.5px;
+    color: var(--muted);
+    text-transform: uppercase;
+    text-align: center;
+    transition: color 0.18s;
+  }
+  .pause-circle.is-paused ~ .pause-label,
+  .pause-circle:hover ~ .pause-label {
+    color: #ffd24d;
+  }
+  .pause-shortcut {
+    font-family: var(--font-display);
+    font-size: 8px;
+    color: rgba(90,104,128,0.6);
+    text-align: center;
+    letter-spacing: 0.5px;
+  }
+
+  /* ── Keyboard ── */
+  .keyboard-wrap {
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: 24px;
+    padding: 24px 24px 20px;
+    flex: 1;
+    min-width: 0;
+  }
+  .keyboard-row {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+  }
+  .keyboard-row + .keyboard-row { margin-top: 8px; }
+
+  .key-outer {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  /* ── Tooltip ── */
+  .key-tooltip {
+    position: absolute;
+    bottom: calc(100% + 12px);
+    left: 50%;
+    transform: translateX(-50%) translateY(4px);
+    background: var(--surface2);
+    border: 0.5px solid rgba(0,240,200,0.25);
+    border-radius: 10px;
+    padding: 9px 11px;
+    width: 148px;
+    text-align: center;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.18s ease, transform 0.18s ease;
+    z-index: 30;
+  }
+  .key-outer:hover .key-tooltip {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+  .key-tooltip::after {
+    content: '';
+    position: absolute;
+    top: 100%; left: 50%;
+    transform: translateX(-50%);
+    border: 6px solid transparent;
+    border-top-color: rgba(0,240,200,0.25);
+  }
+  .tt-note {
+    font-family: var(--font-display);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent);
+    display: block;
+    margin-bottom: 4px;
+  }
+  .tt-song {
+    font-size: 10.5px;
+    color: var(--muted);
+    line-height: 1.5;
+    display: block;
+  }
+  .tt-file {
+    font-size: 9.5px;
+    color: rgba(0,240,200,0.5);
+    display: block;
+    margin-top: 4px;
+    font-family: var(--font-display);
+    word-break: break-all;
+  }
+
+  /* ── Key ── */
+  .key {
+    width: 58px;
+    height: 82px;
+    border-radius: 12px;
+    background: var(--surface2);
+    border: 0.5px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    padding-bottom: 10px;
+    gap: 3px;
+    cursor: pointer;
+    position: relative;
+    transition: transform 0.1s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .key::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--key-glow, rgba(0,240,200,0));
+    opacity: 0;
+    transition: opacity 0.15s ease;
+    border-radius: inherit;
+  }
+  .key:hover { border-color: rgba(255,255,255,0.14); transform: translateY(-2px); }
+  .key:hover::before { opacity: 0.06; }
+  .key.active {
+    transform: translateY(4px) scale(0.96);
+    border-color: var(--key-color, var(--accent));
+    box-shadow: 0 0 22px var(--key-shadow, rgba(0,240,200,0.4));
+  }
+  .key.active::before { opacity: 0.18; }
+  .key.paused-key {
+    border-color: #ffd24d;
+    box-shadow: 0 0 14px rgba(255,210,77,0.25);
+  }
+  .key.no-mp3 { opacity: 0.45; }
+  .key.no-mp3:hover { opacity: 0.7; }
+
+  .key-fill {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 0%;
+    background: var(--key-color, var(--accent));
+    opacity: 0.12;
+    transition: height 0.55s ease-out;
+    border-radius: 0 0 12px 12px;
+  }
+  .key.active .key-fill { height: 100%; }
+
+  .key-letter {
+    font-family: var(--font-display);
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text);
+    position: relative;
+    z-index: 1;
+    line-height: 1;
+  }
+  .key-note {
+    font-size: 9px;
+    font-weight: 500;
+    color: var(--muted);
+    letter-spacing: 0.8px;
+    position: relative;
+    z-index: 1;
+    font-family: var(--font-display);
+  }
+  .key-mp3-badge {
+    position: absolute;
+    top: 7px; right: 7px;
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--key-color, var(--accent));
+    opacity: 0.8;
+    z-index: 2;
+  }
+  .key.active .key-letter,
+  .key.active .key-note { color: var(--key-color, var(--accent)); }
+  .key.paused-key .key-letter,
+  .key.paused-key .key-note { color: #ffd24d; }
+
+  /* ── Hint rows ── */
+  .hint-rows {
+    margin-top: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    align-items: center;
+  }
+  .hint-text {
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 1.5px;
+    font-family: var(--font-display);
+    text-align: center;
+  }
+
+  /* ── Legend ── */
+  .legend {
+    display: flex;
+    gap: 20px;
+    align-items: center;
+    font-size: 11px;
+    color: var(--muted);
+    font-family: var(--font-display);
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .legend-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    display: inline-block;
+    margin-right: 5px;
+    vertical-align: middle;
+  }
+
+  @media (max-width: 780px) {
+    .keyboard-area { flex-direction: column-reverse; gap: 10px; }
+    .pause-btn { flex-direction: row; gap: 12px; }
+    .pause-shortcut { display: none; }
+  }
+  @media (max-width: 720px) {
+    .key { width: 40px; height: 64px; border-radius: 9px; }
+    .key-letter { font-size: 12px; }
+    .key-note { font-size: 8px; }
+    .keyboard-row { gap: 5px; }
+    .keyboard-wrap { padding: 16px 12px 14px; }
+  }
+  @media (max-width: 480px) {
+    .key { width: 30px; height: 54px; border-radius: 7px; }
+    .key-letter { font-size: 10px; }
+    .key-note { display: none; }
+    .keyboard-row { gap: 4px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <div class="header">
+    <div class="header-tag">Interactive &middot; 20 Keys &middot; MP3 Support</div>
+    <h1>MUSIC KEYBOARD</h1>
+    <p>Assign your own MP3s &mdash; press any key to stop current &amp; play new</p>
+  </div>
+
+  <div class="upload-banner">
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+      <circle cx="8" cy="8" r="7" stroke="rgba(0,240,200,0.5)" stroke-width="1"/>
+      <path d="M8 5v4M8 11v.5" stroke="rgba(0,240,200,0.9)" stroke-width="1.4" stroke-linecap="round"/>
+    </svg>
+    Put your <span>.mp3 files</span> in the same folder as this HTML, then fill in the <span>src:</span> field for each key in the script.
+  </div>
+
+  <div class="now-playing" id="nowPlaying">
+    <div class="np-dot"></div>
+    <div class="np-content">
+      <div class="np-label" id="npLabel">Now Playing</div>
+      <div class="np-song" id="npSong">&mdash; press any key &mdash;</div>
+    </div>
+    <div class="np-note" id="npNote"></div>
+    <div class="visualizer">
+      <div class="v-bar"></div><div class="v-bar"></div><div class="v-bar"></div>
+      <div class="v-bar"></div><div class="v-bar"></div>
+    </div>
+  </div>
+
+  <!-- Keyboard + Pause side by side -->
+  <div class="keyboard-area">
+
+    <!-- Pause Button (left side) -->
+    <div class="pause-btn">
+      <div class="pause-circle" id="pauseBtn" onclick="togglePause()">
+        <div class="pause-icon">
+          <div class="bar"></div>
+          <div class="bar"></div>
+        </div>
+        <div class="play-icon"></div>
+      </div>
+      <div class="pause-label" id="pauseLabel">Pause</div>
+      <div class="pause-shortcut">Space</div>
+    </div>
+
+    <!-- Keyboard -->
+    <div class="keyboard-wrap">
+      <div class="keyboard-row" id="row1"></div>
+      <div class="keyboard-row" id="row2"></div>
+      <div class="hint-rows">
+        <div class="hint-text">ROW 1 &rarr; &nbsp;Q &nbsp;W &nbsp;E &nbsp;R &nbsp;T &nbsp;Y &nbsp;U &nbsp;I &nbsp;O &nbsp;P</div>
+        <div class="hint-text">ROW 2 &rarr; &nbsp;A &nbsp;S &nbsp;D &nbsp;F &nbsp;G &nbsp;H &nbsp;J &nbsp;K &nbsp;L &nbsp;;</div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="legend">
+    <span><span class="legend-dot" style="background:var(--accent)"></span>MP3 loaded</span>
+    <span><span class="legend-dot" style="background:var(--muted)"></span>No MP3 (silent)</span>
+    <span><span class="legend-dot" style="background:#ffd24d"></span>Paused</span>
+  </div>
+
+</div>
+
+<script>
+/* =====================================================================
+   KEYS ARRAY — Edit src, song, detail for each key
+   Put your .mp3 files in the same folder as this HTML file
+   ===================================================================== */
+const KEYS = [
+  /* ── ROW 1 (Q to P) ── */
+  { key:'q', row:1, note:'C4',  color:'#ff5e6c', glow:'rgba(255,94,108,0.4)',  song:'Transition',  detail:'Transition', src:'Transition.mp3' },
+  { key:'w', row:1, note:'C#4', color:'#ff7a4d', glow:'rgba(255,122,77,0.4)', song:'Sad-Music',  detail:'Sad-Music', src:'Sad-Music.mp3' },
+  { key:'e', row:1, note:'D4',  color:'#ffa040', glow:'rgba(255,160,64,0.4)', song:'Thunder',  detail:'Thunder', src:'Thunder.mp3' },
+  { key:'r', row:1, note:'D#4', color:'#ffd24d', glow:'rgba(255,210,77,0.4)', song:'DanceClass',  detail:'DanceClass', src:'DanceClass.mp3' },
+  { key:'t', row:1, note:'E4',  color:'#e0ff4d', glow:'rgba(224,255,77,0.4)', song:'Gejje',  detail:'Gejje', src:'Gejje.mp3' },
+  { key:'y', row:1, note:'F4',  color:'#a8ff4d', glow:'rgba(168,255,77,0.4)', song:'SadAgain',  detail:'SadAgain', src:'SadAgain.mp3' },
+  { key:'u', row:1, note:'F#4', color:'#4dff88', glow:'rgba(77,255,136,0.4)', song:'Bell',  detail:'Bell', src:'Bell.mp3' },
+  { key:'i', row:1, note:'G4',  color:'#4dffcc', glow:'rgba(77,255,204,0.4)', song:'Traffic',  detail:'Traffic', src:'Traffic.mp3' },
+  { key:'o', row:1, note:'G#4', color:'#00f0c8', glow:'rgba(0,240,200,0.4)',  song:'Song 9',  detail:'Artist name here', src:'' },
+  { key:'p', row:1, note:'A4',  color:'#00d4ff', glow:'rgba(0,212,255,0.4)',  song:'Song 10', detail:'Artist name here', src:'' },
+
+  /* ── ROW 2 (A to ;) ── */
+  { key:'a', row:2, note:'A#4', color:'#4da6ff', glow:'rgba(77,166,255,0.4)', song:'Song 11', detail:'Artist name here', src:'' },
+  { key:'s', row:2, note:'B4',  color:'#4d7aff', glow:'rgba(77,122,255,0.4)', song:'Song 12', detail:'Artist name here', src:'' },
+  { key:'d', row:2, note:'C5',  color:'#7a4dff', glow:'rgba(122,77,255,0.4)', song:'Song 13', detail:'Artist name here', src:'' },
+  { key:'f', row:2, note:'C#5', color:'#944dff', glow:'rgba(148,77,255,0.4)', song:'Song 14', detail:'Artist name here', src:'' },
+  { key:'g', row:2, note:'D5',  color:'#c44dff', glow:'rgba(196,77,255,0.4)', song:'Song 15', detail:'Artist name here', src:'' },
+  { key:'h', row:2, note:'D#5', color:'#ff4dd2', glow:'rgba(255,77,210,0.4)', song:'Song 16', detail:'Artist name here', src:'' },
+  { key:'j', row:2, note:'E5',  color:'#ff4d9a', glow:'rgba(255,77,154,0.4)', song:'Song 17', detail:'Artist name here', src:'' },
+  { key:'k', row:2, note:'F5',  color:'#ff4d6c', glow:'rgba(255,77,108,0.4)', song:'Song 18', detail:'Artist name here', src:'' },
+  { key:'l', row:2, note:'F#5', color:'#ff6b35', glow:'rgba(255,107,53,0.4)', song:'Song 19', detail:'Artist name here', src:'' },
+  { key:';', row:2, note:'G5',  color:'#ffb347', glow:'rgba(255,179,71,0.4)', song:'Song 20', detail:'Artist name here', src:'' },
+];
+
+/* =====================================================================
+   ENGINE
+   ===================================================================== */
+let currentAudio  = null;
+let currentKey    = null;
+let currentKData  = null;
+let isPaused      = false;
+let fadeTimeout   = null;
+
+/* ── Fade out audio over duration (ms) ── */
+function fadeOut(duration = 2000) {
+  if (fadeTimeout) clearTimeout(fadeTimeout);
+  
+  if (currentAudio) {
+    const startVolume = currentAudio.volume;
+    const startTime = Date.now();
+    
+    const fadeLoop = () => {
+      const elapsed = Date.now() - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      currentAudio.volume = startVolume * (1 - progress);
+      
+      if (progress < 1) {
+        fadeTimeout = requestAnimationFrame(fadeLoop);
+      } else {
+        if (currentAudio) {
+          currentAudio.pause();
+          currentAudio.volume = 1;
+        }
+        fadeTimeout = null;
+      }
+    };
+    
+    fadeTimeout = requestAnimationFrame(fadeLoop);
+  }
+}
+
+/* ── Fade in audio ── */
+function fadeIn() {
+  if (fadeTimeout) {
+    cancelAnimationFrame(fadeTimeout);
+    fadeTimeout = null;
+  }
+  
+  if (currentAudio) {
+    currentAudio.volume = 1;
+  }
+}
+
+/* ── Stop completely ── */
+function stopCurrent() {
+  if (fadeTimeout) {
+    cancelAnimationFrame(fadeTimeout);
+    fadeTimeout = null;
+  }
+  
+  if (currentAudio) {
+    currentAudio.pause();
+    currentAudio.currentTime = 0;
+    currentAudio.volume = 1;
+    currentAudio = null;
+  }
+  clearPausedKeyStyle();
+  const prev = document.querySelector('.key.active');
+  if (prev) prev.classList.remove('active');
+  currentKey   = null;
+  currentKData = null;
+  isPaused     = false;
+  syncPauseBtn();
+}
+
+/* ── Toggle pause / resume ── */
+function togglePause() {
+  if (!currentAudio && !isPaused) return; /* nothing loaded */
+
+  if (isPaused) {
+    /* Resume */
+    if (currentAudio) {
+      fadeIn();
+      currentAudio.play();
+      isPaused = false;
+      /* restore active style on key */
+      clearPausedKeyStyle();
+      const el = currentKey ? document.getElementById('key-' + currentKey.charCodeAt(0)) : null;
+      if (el) el.classList.add('active');
+      updateNowPlaying(currentKData, false);
+    }
+  } else {
+    /* Pause with 1.5-second fade-out */
+    if (currentAudio) {
+      fadeOut(1500);
+      isPaused = true;
+      /* swap active → paused-key style */
+      const el = currentKey ? document.getElementById('key-' + currentKey.charCodeAt(0)) : null;
+      if (el) { el.classList.remove('active'); el.classList.add('paused-key'); }
+      updateNowPlaying(currentKData, false, false, true);
+    }
+  }
+  syncPauseBtn();
+}
+
+function clearPausedKeyStyle() {
+  const pk = document.querySelector('.key.paused-key');
+  if (pk) pk.classList.remove('paused-key');
+}
+
+function syncPauseBtn() {
+  const btn   = document.getElementById('pauseBtn');
+  const label = document.getElementById('pauseLabel');
+  if (isPaused) {
+    btn.classList.add('is-paused');
+    label.textContent = 'Resume';
+  } else {
+    btn.classList.remove('is-paused');
+    label.textContent = 'Pause';
+  }
+}
+
+/* ── Play a key ── */
+function playKey(k) {
+  stopCurrent();
+
+  if (!k.src || k.src.trim() === '') {
+    currentKey   = k.key;
+    currentKData = k;
+    const el = document.getElementById('key-' + k.key.charCodeAt(0));
+    if (el) {
+      el.classList.add('active');
+      setTimeout(() => { el.classList.remove('active'); currentKey = null; currentKData = null; }, 300);
+    }
+    updateNowPlaying(k, true);
+    return;
+  }
+
+  const audio  = new Audio(k.src);
+  currentAudio = audio;
+  currentKey   = k.key;
+  currentKData = k;
+  isPaused     = false;
+  syncPauseBtn();
+
+  const el = document.getElementById('key-' + k.key.charCodeAt(0));
+  if (el) el.classList.add('active');
+
+  audio.play().catch(() => {
+    console.warn('Could not play:', k.src);
+    updateNowPlaying(k, false, true);
+    if (el) el.classList.remove('active');
+    currentAudio = null; currentKey = null; currentKData = null;
+  });
+
+  audio.addEventListener('ended', () => {
+    if (currentKey === k.key && !isPaused) {
+      if (el) el.classList.remove('active');
+      currentAudio = null; currentKey = null; currentKData = null;
+      isPaused = false;
+      syncPauseBtn();
+      updateNowPlaying(null);
+    }
+  });
+
+  updateNowPlaying(k, false);
+}
+
+/* ── Update now-playing bar ── */
+function updateNowPlaying(k, noMp3, error, paused) {
+  const bar   = document.getElementById('nowPlaying');
+  const song  = document.getElementById('npSong');
+  const note  = document.getElementById('npNote');
+  const label = document.getElementById('npLabel');
+
+  if (!k) {
+    bar.classList.remove('active', 'paused');
+    song.textContent  = '\u2014 press any key \u2014';
+    note.textContent  = '';
+    label.textContent = 'Now Playing';
+    return;
+  }
+
+  bar.classList.remove('active', 'paused');
+  note.textContent = k.note;
+  note.style.color = k.color;
+
+  if (paused) {
+    bar.classList.add('paused');
+    label.textContent = 'Paused';
+    song.textContent  = k.song + ' \u2014 ' + k.detail;
+  } else if (error) {
+    bar.classList.add('active');
+    label.textContent = 'Now Playing';
+    song.textContent  = k.song + ' \u2014 \u26a0 file not found';
+  } else if (noMp3) {
+    bar.classList.add('active');
+    label.textContent = 'Now Playing';
+    song.textContent  = k.song + ' \u2014 no MP3 assigned';
+  } else {
+    bar.classList.add('active');
+    label.textContent = 'Now Playing';
+    song.textContent  = k.song + ' \u2014 ' + k.detail;
+  }
+}
+
+/* ── Build keyboard DOM ── */
+function buildRow(rowEl, rowNum) {
+  KEYS.filter(k => k.row === rowNum).forEach(k => {
+    const outer  = document.createElement('div');
+    outer.className = 'key-outer';
+
+    const tip = document.createElement('div');
+    tip.className = 'key-tooltip';
+    tip.innerHTML =
+      '<span class="tt-note">' + k.note + '</span>' +
+      '<span class="tt-song">\u201c' + k.song + '\u201d<br>' + k.detail + '</span>' +
+      '<span class="tt-file">' + (k.src ? k.src : 'no file assigned') + '</span>';
+
+    const keyEl = document.createElement('div');
+    keyEl.className = 'key' + (k.src ? '' : ' no-mp3');
+    keyEl.id = 'key-' + k.key.charCodeAt(0);
+    keyEl.dataset.key = k.key;
+    keyEl.style.setProperty('--key-color',  k.color);
+    keyEl.style.setProperty('--key-glow',   k.color);
+    keyEl.style.setProperty('--key-shadow', k.glow);
+    keyEl.innerHTML =
+      '<div class="key-fill"></div>' +
+      (k.src ? '<div class="key-mp3-badge"></div>' : '') +
+      '<span class="key-letter">' + (k.key === ';' ? ';' : k.key.toUpperCase()) + '</span>' +
+      '<span class="key-note">' + k.note + '</span>';
+
+    keyEl.addEventListener('mousedown', function(e) { e.preventDefault(); playKey(k); });
+    keyEl.addEventListener('touchstart', function(e) { e.preventDefault(); playKey(k); }, { passive:false });
+
+    outer.appendChild(tip);
+    outer.appendChild(keyEl);
+    rowEl.appendChild(outer);
+  });
+}
+
+buildRow(document.getElementById('row1'), 1);
+buildRow(document.getElementById('row2'), 2);
+
+/* ── Physical keyboard ── */
+const keyMap = {};
+KEYS.forEach(k => { keyMap[k.key] = k; });
+
+document.addEventListener('keydown', function(e) {
+  if (e.repeat) return;
+
+  /* Space = pause/resume */
+  if (e.key === ' ' || e.code === 'Space') {
+    e.preventDefault();
+    togglePause();
+    return;
+  }
+
+  const k = keyMap[e.key.toLowerCase()] || keyMap[e.key];
+  if (k) { e.preventDefault(); playKey(k); }
+});
+</script>
+</body>
+</html>
